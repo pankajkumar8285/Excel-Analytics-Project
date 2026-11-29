@@ -16,10 +16,16 @@ const DataAnalysis = () => {
   const [metadata, setMetadata] = useState(null);
   const [previewData, setPreviewData] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const { backendUrl } = useContext(AppContext);
 
   const handleFileChange = (e) => {
     const selected = e.target.files[0];
+
+    setError("");
+    setMetadata(null);
+    setPreviewData([]);
+
     if (
       selected &&
       (selected.name.endsWith(".xlsx") ||
@@ -27,38 +33,50 @@ const DataAnalysis = () => {
         selected.name.endsWith(".csv"))
     ) {
       if (selected.size > 10 * 1024 * 1024) {
-        alert("File too large. Max 10MB allowed.");
+        setError("File too large. Max 10MB allowed.");
         setFile(null);
         return;
       }
+
       setFile(selected);
     } else {
-      alert("Only Excel or CSV files allowed");
+      setError("Only Excel or CSV files allowed.");
       setFile(null);
     }
   };
 
   const handleUpload = async () => {
-    if (!file) return;
+    if (!file) {
+      setError("Please select a file first.");
+      return;
+    }
+
+    setError("");
+    setLoading(true);
+
     const formData = new FormData();
     formData.append("file", file);
-    setLoading(true);
 
     try {
       const response = await axios.post(
         `${backendUrl}/api/v1/file/upload`,
         formData,
         {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
           withCredentials: true,
-        }
+        },
       );
-      setMetadata(response.data.metadata);
-      setPreviewData(response.data.dataPreview);
+
+      if (response.data.success) {
+        setMetadata(response.data.metadata);
+        setPreviewData(response.data.dataPreview);
+      }
     } catch (error) {
-      console.error("Upload failed", error);
+      console.error("Upload failed:", error);
+
+      setError(
+        error.response?.data?.message ||
+          "Something went wrong while uploading the file.",
+      );
     } finally {
       setLoading(false);
     }
@@ -66,13 +84,13 @@ const DataAnalysis = () => {
 
   const getNumericCount = () => {
     return Object.values(metadata?.columnAnalysis || {}).filter(
-      (col) => col.type === "numeric"
+      (col) => col.type === "numeric",
     ).length;
   };
 
   const getCategoricalCount = () => {
     return Object.values(metadata?.columnAnalysis || {}).filter(
-      (col) => col.type === "categorical"
+      (col) => col.type === "categorical",
     ).length;
   };
 
@@ -95,23 +113,21 @@ const DataAnalysis = () => {
           </div>
 
           {metadata && (
-             <div className="text-center overflow-x-auto">
-            <div className="flex flex-wrap items-center gap-2 ml-auto">
-              
-              <input
-                type="file"
-                onChange={handleFileChange}
-                accept=".xlsx,.xls,.csv"
-                className="border p-2 rounded"
-              />
-              <button
-                onClick={handleUpload}
-                className="bg-green-500 text-white px-4 py-2 rounded shadow hover:bg-green-600 transition"
-              >
-                Upload & Analyze
-              </button>
-            
-            </div>
+            <div className="text-center overflow-x-auto">
+              <div className="flex flex-wrap items-center gap-2 ml-auto">
+                <input
+                  type="file"
+                  onChange={handleFileChange}
+                  accept=".xlsx,.xls,.csv"
+                  className="border p-2 rounded"
+                />
+                <button
+                  onClick={handleUpload}
+                  className="bg-green-500 text-white px-4 py-2 rounded shadow hover:bg-green-600 transition"
+                >
+                  Upload & Analyze
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -127,7 +143,12 @@ const DataAnalysis = () => {
 
             <div className="border-2 border-dashed border-blue-400 rounded-xl p-6 text-center transition hover:bg-blue-50">
               <label className="cursor-pointer flex flex-col items-center gap-2">
-                <input type="file" hidden onChange={handleFileChange} accept=".xlsx,.xls,.csv" />
+                <input
+                  type="file"
+                  hidden
+                  onChange={handleFileChange}
+                  accept=".xlsx,.xls,.csv"
+                />
                 <FaFileExcel className="text-5xl text-green-600 animate-pulse" />
                 <p className="text-gray-600">Click to upload or drag & drop</p>
                 <p className="text-sm text-gray-400">
@@ -149,6 +170,11 @@ const DataAnalysis = () => {
             >
               {loading ? "Uploading..." : "Upload & Analyze"}
             </button>
+            {error && (
+              <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-xl text-center">
+                <p className="text-red-600 text-sm font-medium">⚠️ {error}</p>
+              </div>
+            )}
 
             <div className="mt-6 text-center text-sm text-gray-500">
               Max file size: 10MB | Supported formats: .xlsx, .xls, .csv
@@ -218,7 +244,7 @@ const DataAnalysis = () => {
                         </span>{" "}
                         ({data.uniqueCount} unique)
                       </li>
-                    )
+                    ),
                   )}
                 </ul>
               </div>
@@ -226,37 +252,35 @@ const DataAnalysis = () => {
               <div className="bg-white/60 backdrop-blur-md border border-white/30 p-6 rounded-2xl shadow-md">
                 <h3 className="text-lg font-semibold mb-4">✅ Data Quality</h3>
                 <div className="text-center overflow-x-auto">
-                <ul className="space-y-2 text-gray-800">
-                  {Object.entries(metadata.columnAnalysis).map(
-                    ([col, data]) => {
-                      const completeness = (
-                        ((metadata.totalRows - data.nullCount) /
-                          metadata.totalRows) *
-                        100
-                      ).toFixed(1);
-                      return (
-                        <li
-                          key={col}
-                          className="flex justify-between items-center"
-                        >
-                          <span>{col}</span>
-                          <span className="text-green-600 font-medium">
-                            {completeness}% complete
-                          </span>
-                        </li>
-                      );
-                    }
-                  )}
-                </ul>
+                  <ul className="space-y-2 text-gray-800">
+                    {Object.entries(metadata.columnAnalysis).map(
+                      ([col, data]) => {
+                        const completeness = (
+                          ((metadata.totalRows - data.nullCount) /
+                            metadata.totalRows) *
+                          100
+                        ).toFixed(1);
+                        return (
+                          <li
+                            key={col}
+                            className="flex justify-between items-center"
+                          >
+                            <span>{col}</span>
+                            <span className="text-green-600 font-medium">
+                              {completeness}% complete
+                            </span>
+                          </li>
+                        );
+                      },
+                    )}
+                  </ul>
                 </div>
               </div>
             </div>
 
-            
             <div className="bg-white/60 backdrop-blur-md border border-white/30 p-6 rounded-2xl shadow-md mb-10">
               <h3 className="text-lg font-semibold mb-4">👁️ Data Preview</h3>
 
-             
               <div className="overflow-x-auto rounded-lg text-center">
                 <table className="min-w-max table-auto text-left whitespace-nowrap">
                   <thead className="text-sm text-gray-500 border-b border-gray-300">
@@ -281,8 +305,7 @@ const DataAnalysis = () => {
                   </tbody>
                 </table>
               </div>
-              </div>
-            
+            </div>
           </>
         )}
 

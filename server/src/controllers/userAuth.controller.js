@@ -19,7 +19,7 @@ const generateAccessAndRefreshToken = async (userId) => {
   } catch (error) {
     throw new ApiError(
       400,
-      "Something went wrong while generating access and refresh token"
+      "Something went wrong while generating access and refresh token",
     );
   }
 };
@@ -58,7 +58,7 @@ const userSignUp = asyncHandler(async (req, res) => {
   });
 
   const createdUser = await User.findById(user._id).select(
-    "-password -refreshToken"
+    "-password -refreshToken",
   );
 
   if (!createdUser) {
@@ -66,10 +66,10 @@ const userSignUp = asyncHandler(async (req, res) => {
   }
 
   const mailOptions = {
-    from: process.env.SENDER_EMAIL,
+    from: `"InsightGrid" <${process.env.SMTP_USER}>`,
     to: email,
     subject: "Welcome to InsightGrid",
-    text: `Welcome to InsightGrid website. Your account has been created with email id : ${email} `,
+    text: `Welcome to InsightGrid! Your account has been successfully created with email: ${email}.`,
   };
 
   await transporter.sendMail(mailOptions);
@@ -86,7 +86,6 @@ const userSignIn = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Identifier and password are required");
   }
 
-
   const user = await User.findOne({
     $or: [{ email: identifier }, { username: identifier }],
   });
@@ -101,16 +100,17 @@ const userSignIn = asyncHandler(async (req, res) => {
     throw new ApiError(404, "Incorrect user credientials");
   }
 
-  const { accessToken, refreshToken } = await generateAccessAndRefreshToken(user._id);
-
+  const { accessToken, refreshToken } = await generateAccessAndRefreshToken(
+    user._id,
+  );
 
   const loggedInUser = await User.findById(user._id).select(
-    "-password -refreshToken"
+    "-password -refreshToken",
   );
 
   const options = {
     httpOnly: true,
-    secure: true,       
+    secure: true,
     sameSite: "none",
   };
 
@@ -122,8 +122,8 @@ const userSignIn = asyncHandler(async (req, res) => {
       new ApiResponse(
         200,
         { user: loggedInUser },
-        "User logged in successfully"
-      )
+        "User logged in successfully",
+      ),
     );
 });
 
@@ -137,12 +137,12 @@ const logoutUser = asyncHandler(async (req, res) => {
     },
     {
       new: true,
-    }
+    },
   );
 
   const options = {
     httpOnly: true,
-    secure: true,       
+    secure: true,
     sameSite: "none",
   };
 
@@ -163,7 +163,7 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
   try {
     const decodedToken = jwt.verify(
       incomingRefreshToken,
-      process.env.REFRESH_TOKEN_SECRET
+      process.env.REFRESH_TOKEN_SECRET,
     );
 
     const user = await User.findById(decodedToken?._id);
@@ -176,12 +176,12 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
     }
     const options = {
       httpOnly: true,
-      secure: true,       
+      secure: true,
       sameSite: "none",
     };
 
     const { accessToken, refreshToken } = await generateAccessAndRefreshToken(
-      user?._id
+      user?._id,
     );
 
     return res
@@ -192,8 +192,8 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
         new ApiResponse(
           200,
           { accessToken, refreshToken },
-          "access token refresh"
-        )
+          "access token refresh",
+        ),
       );
   } catch (error) {
     throw new ApiError(401, error?.message || "Invalid refresh token");
@@ -286,7 +286,6 @@ const uploadAvatar = asyncHandler(async (req, res) => {
   const avatarPath = req.file.path;
 
   const file = await uploadOnCloudinary(avatarPath);
-   
 
   if (!file || !file.secure_url) {
     throw new ApiError(500, "Failed to upload avatar to Cloudinary");
@@ -297,18 +296,18 @@ const uploadAvatar = asyncHandler(async (req, res) => {
     throw new ApiError(404, "User not found");
   }
 
-  user.avatar = file.secure_url; 
+  user.avatar = file.secure_url;
   await user.save({ validateBeforeSave: false });
 
   res.status(200).json(new ApiResponse(200, file.secure_url, "Avatar updated"));
 });
 
-
 const editProfile = asyncHandler(async (req, res) => {
   const { fullname, username } = req.body;
 
-  
-  const user = await User.findById(req.user._id).select("-password -refreshToken");
+  const user = await User.findById(req.user._id).select(
+    "-password -refreshToken",
+  );
   if (!user) {
     return res.status(404).json({
       success: false,
@@ -316,25 +315,22 @@ const editProfile = asyncHandler(async (req, res) => {
     });
   }
 
- 
   if (username && username !== user.username) {
     const usernameExists = await User.findOne({ username });
     if (usernameExists) {
-      throw new ApiError(400, "Username Already taken")
+      throw new ApiError(400, "Username Already taken");
     }
   }
 
-  
   if (fullname) user.fullname = fullname;
   if (username) user.username = username;
 
-  
   await user.save();
 
-  return res.status(200).json(new ApiResponse(200, user, "Profile updated successfully"));
+  return res
+    .status(200)
+    .json(new ApiResponse(200, user, "Profile updated successfully"));
 });
-
-
 
 const getCurrentUser = asyncHandler(async (req, res) => {
   const { fullname, username, email, avatar } = req.user;
@@ -345,8 +341,8 @@ const getCurrentUser = asyncHandler(async (req, res) => {
       new ApiResponse(
         200,
         { fullname, username, email, avatar },
-        "Current user fetched successfully"
-      )
+        "Current user fetched successfully",
+      ),
     );
 });
 
@@ -358,5 +354,5 @@ export {
   resetPassword,
   getCurrentUser,
   uploadAvatar,
-  editProfile
+  editProfile,
 };

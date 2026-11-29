@@ -3,30 +3,86 @@ import fs from "fs";
 import ExcelUpload from "../models/upload.model.js";
 import moment from "moment";
 
-// Detect column type
+
 const getColumnType = (values) => {
   const numericCount = values.filter((v) => typeof v === "number").length;
   const total = values.length;
   return numericCount / total > 0.6 ? "numeric" : "categorical";
 };
 
-// Upload and analyze Excel file
+
+
 const uploadExcel = async (req, res) => {
+  let filePath;
+
   try {
-    const filePath = req.file.path;
+
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "Please upload an Excel file.",
+      });
+    }
+
+    filePath = req.file.path;
+
+
     const workbook = XLSX.readFile(filePath);
+
+    if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No worksheet found in Excel file.",
+      });
+    }
+
+    
     const sheetName = workbook.SheetNames[0];
     const sheet = workbook.Sheets[sheetName];
-    const jsonData = XLSX.utils.sheet_to_json(sheet);
 
+    if (!sheet) {
+      return res.status(400).json({
+        success: false,
+        message: "Unable to read worksheet.",
+      });
+    }
+
+  
+    const jsonData = XLSX.utils.sheet_to_json(sheet, {
+      defval: null,
+    });
+
+
+    if (!jsonData || jsonData.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Excel file is empty or contains no readable data.",
+      });
+    }
+
+ 
     const columns = Object.keys(jsonData[0]);
+
+    if (columns.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No columns found in Excel file.",
+      });
+    }
+
     const totalRows = jsonData.length;
     const columnAnalysis = {};
 
+
     columns.forEach((col) => {
-      const values = jsonData.map((row) => row[col]).filter((v) => v !== undefined);
+      const values = jsonData
+        .map((row) => row[col])
+        .filter((value) => value !== null && value !== undefined && value !== "");
+
       const nullCount = totalRows - values.length;
+
       const uniqueValues = [...new Set(values)];
+
       const type = getColumnType(values);
 
       columnAnalysis[col] = {
@@ -37,27 +93,37 @@ const uploadExcel = async (req, res) => {
       };
     });
 
+
     const dataPreview = jsonData.slice(0, 10);
 
-    const totalCells = totalRows * columns.length;
-    const nullCells = Object.values(columnAnalysis).reduce((sum, col) => sum + col.nullCount, 0);
-    const dataQualityScore = ((totalCells - nullCells) / totalCells * 100).toFixed(2);
 
+    const totalCells = totalRows * columns.length;
+
+    const nullCells = Object.values(columnAnalysis).reduce(
+      (sum, col) => sum + col.nullCount,
+      0
+    );
+
+    const dataQualityScore =
+      totalCells > 0
+        ? ((totalCells - nullCells) / totalCells) * 100
+        : 0;
+
+    // 10. Save data in MongoDB
     const uploadDoc = new ExcelUpload({
       filename: req.file.originalname,
-      uploadedBy: req.user?._id || null, // ✅ associates file with user
+      uploadedBy: req.user?._id || null,
       totalRows,
       totalColumns: columns.length,
       columns,
       dataPreview,
       columnAnalysis,
-      dataQualityScore,
+      dataQualityScore: Number(dataQualityScore.toFixed(2)),
     });
 
     await uploadDoc.save();
-    fs.unlinkSync(filePath); // Clean up uploaded file
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "File uploaded and parsed successfully.",
       metadata: {
@@ -65,17 +131,35 @@ const uploadExcel = async (req, res) => {
         totalColumns: columns.length,
         columns,
         columnAnalysis,
-        dataQualityScore,
+        dataQualityScore: Number(dataQualityScore.toFixed(2)),
       },
       dataPreview,
     });
+
   } catch (err) {
     console.error("Error parsing file:", err);
-    res.status(500).json({ success: false, message: "Parsing failed" });
+
+    return res.status(500).json({
+      success: false,
+      message: "Parsing failed",
+      error: process.env.NODE_ENV === "development"
+        ? err.message
+        : undefined,
+    });
+
+  } finally {
+    if (filePath && fs.existsSync(filePath)) {
+      try {
+        fs.unlinkSync(filePath);
+      } catch (cleanupError) {
+        console.error("File cleanup failed:", cleanupError);
+      }
+    }
   }
 };
 
-// Get summary stats for current user's files
+
+
 const getFileStats = async (req, res) => {
   const userId = req.user._id;
   const todayStart = moment().startOf("day").toDate();
@@ -115,7 +199,7 @@ const getFileStats = async (req, res) => {
   });
 };
 
-// Get recent file activity for current user
+
 const getRecentActivity = async (req, res) => {
   const userId = req.user._id;
 

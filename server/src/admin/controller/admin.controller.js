@@ -8,25 +8,23 @@ import { uploadOnCloudinary } from "../../utils/cloudinary.js";
 
 const generateAccessAndRefreshToken = async (userId) => {
   try {
-  const admin = await Admin.findById(userId);
-  const adminAccessToken = await admin.generateAccessToken(userId);
-  const adminRefreshToken = await admin.generateRefreshToken(userId);
+    const admin = await Admin.findById(userId);
+    const adminAccessToken = await admin.generateAccessToken(userId);
+    const adminRefreshToken = await admin.generateRefreshToken(userId);
 
-  admin.adminRefreshToken = adminRefreshToken;
-  await admin.save();
-  return { adminAccessToken, adminRefreshToken };
-
-  }  catch (error) {
-      throw new ApiError(
-        400,
-        "Something went wrong while generating access and refresh token"
-      );
+    admin.adminRefreshToken = adminRefreshToken;
+    await admin.save();
+    return { adminAccessToken, adminRefreshToken };
+  } catch (error) {
+    throw new ApiError(
+      400,
+      "Something went wrong while generating access and refresh token",
+    );
+  }
 };
-}
 
 const adminSignUp = asyncHandler(async (req, res) => {
   const { fullName, email, password } = req.body;
-
 
   if (!fullName || !email || !password) {
     throw new ApiError(400, "All fields are required");
@@ -44,7 +42,7 @@ const adminSignUp = asyncHandler(async (req, res) => {
   });
 
   const createdAdmin = await Admin.findById(admin._id).select(
-    "-password -refreshToken"
+    "-password -refreshToken",
   );
 
   if (!createdAdmin) {
@@ -72,29 +70,37 @@ const adminSignIn = asyncHandler(async (req, res) => {
     throw new ApiError(400, "All fields are required");
   }
   const admin = await Admin.findOne({ email });
+  if (!admin) {
+    throw new ApiError(400, "User Not Found");
+  }
   const isPasswordValid = await admin.isPasswordCorrect(password);
 
   if (!isPasswordValid) {
     throw new ApiError(400, "wrong password");
   }
 
-  const { adminAccessToken, adminRefreshToken } = await generateAccessAndRefreshToken(
-    admin
-  );
+  const { adminAccessToken, adminRefreshToken } =
+    await generateAccessAndRefreshToken(admin);
 
   const loggedInAdmin = await Admin.findById(admin._id).select(
-    "-password -refreshToken"
+    "-password -refreshToken",
   );
   const options = {
     httpOnly: true,
-    secure: true,       
+    secure: true,
     sameSite: "none",
   };
   return res
     .status(200)
     .cookie("adminAccessToken", adminAccessToken, options)
     .cookie("adminRefreshToken", adminRefreshToken, options)
-    .json(new ApiResponse(200, { admin: loggedInAdmin }, "Admin login successfully"));
+    .json(
+      new ApiResponse(
+        200,
+        { admin: loggedInAdmin },
+        "Admin login successfully",
+      ),
+    );
 });
 
 const logOutAdmin = asyncHandler(async (req, res) => {
@@ -107,11 +113,11 @@ const logOutAdmin = asyncHandler(async (req, res) => {
     },
     {
       new: true,
-    }
+    },
   );
   const options = {
     httpOnly: true,
-    secure: true,       
+    secure: true,
     sameSite: "none",
   };
 
@@ -132,7 +138,7 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
 
   const decodedToken = jwt.verify(
     incomingRefreshToken,
-    process.env.ADMIN_REFRESH_TOKEN_SECRET
+    process.env.ADMIN_REFRESH_TOKEN_SECRET,
   );
 
   const admin = await Admin.findById(decodedToken?._id);
@@ -147,12 +153,12 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
 
   const options = {
     httpOnly: true,
-    secure: true,       
+    secure: true,
     sameSite: "none",
   };
 
   const { accessToken, refreshToken } = generateAccessAndRefreshToken(
-    admin._id
+    admin._id,
   );
 
   return res
@@ -163,23 +169,20 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
       new ApiResponse(
         200,
         { accessToken, refreshToken },
-        "access token refreshed"
-      )
+        "access token refreshed",
+      ),
     );
 });
 
 const updateAdminAvatar = asyncHandler(async (req, res) => {
-
   if (!req.file) {
     throw new ApiError(400, "Avatar file not received");
   }
-
 
   const admin = await Admin.findById(req.admin._id);
 
   const avatarLocalPath = req.file.path;
   const file = await uploadOnCloudinary(avatarLocalPath);
-
 
   admin.avatar = file.url;
   await admin.save({ validateBeforeSave: true });
@@ -257,8 +260,8 @@ const getCurrentAdmin = asyncHandler(async (req, res) => {
       new ApiResponse(
         200,
         { fullName, email, avatar },
-        "current admin fetched successfully"
-      )
+        "current admin fetched successfully",
+      ),
     );
 });
 
