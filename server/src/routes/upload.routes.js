@@ -6,7 +6,7 @@ import { verifyUser } from "../middleware/auth.middleware.js";
 
 const router = express.Router();
 
-// POST /api/upload
+
 router.route('/upload').post(verifyUser,upload.single("file"), uploadExcel)
 router.route('/data').get(verifyUser,getFileStats)
 router.route('/recent').get(verifyUser,getRecentActivity)
