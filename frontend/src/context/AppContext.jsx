@@ -5,7 +5,7 @@ import { toast } from "react-toastify";
 const AppContext = createContext();
 
 export const AppContextProvider = (props) => {
-  const backendUrl = "http://localhost:5500";
+  const backendUrl = import.meta.env.VITE_BACKEND_URL;
   const [isLoggedin, setLoggedin] = useState(false);
   const [userData, setUserData] = useState(null);
   const [adminData, setAdminData] = useState(null);
