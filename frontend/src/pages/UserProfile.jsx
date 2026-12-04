@@ -27,7 +27,7 @@ const UserProfile = () => {
     email: "",
   });
 
-  // Load user data
+
   useEffect(() => {
     if (!userData) {
       getUserData();
@@ -41,12 +41,12 @@ const UserProfile = () => {
     }
   }, [userData]);
 
-  // Handle input change
+ 
   const handleEdit = (field, value) => {
     setEditData((prev) => ({ ...prev, [field]: value }));
   };
 
-  // Upload avatar
+
   const handleAvatarChange = async (e) => {
     const file = e.target.files[0];
     if (!file) return;

@@ -5,16 +5,10 @@ import cookieParser from 'cookie-parser';
 const app = express();
 app.set("trust proxy", 1);
 app.use(express.json());
-const allowedOrigins = process.env.CORS_ORIGIN?.split(",");
+
 
 app.use(cors({
-  origin: function (origin, callback) {
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error("CORS not allowed"));
-    }
-  },
+  origin: process.env.CORS_ORIGIN,
   credentials: true
 }));
 

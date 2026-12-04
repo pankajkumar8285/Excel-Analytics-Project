@@ -109,7 +109,6 @@ const uploadExcel = async (req, res) => {
         ? ((totalCells - nullCells) / totalCells) * 100
         : 0;
 
-    // 10. Save data in MongoDB
     const uploadDoc = new ExcelUpload({
       filename: req.file.originalname,
       uploadedBy: req.user?._id || null,
