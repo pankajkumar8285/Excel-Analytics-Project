@@ -12,6 +12,7 @@ import History from "./pages/History";
 import Insight from "./pages/Insight";
 import { AdminLogin } from "./pages/AdmiLogin";
 import { AdminDashboard } from "./pages/AdminDashboard";
+import Contact from "./pages/Contact";
 
 function App() {
   return (
@@ -30,6 +31,7 @@ function App() {
           <Route path="analyze" element={<DataAnalysis />} />
           <Route path="history" element={<History />} />
         </Route>
+        <Route path="/contact" element={<Contact />} />
       </Routes>
     </div>
   );

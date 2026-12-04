@@ -9,7 +9,7 @@ import {
   updateAdminAvatar,
 } from "../controller/admin.controller.js";
 import { verifyAdmin } from "../middleware/adminAuth.middleware.js";
-import { uploadFile } from "../../middleware/multerfile.middleware.js";
+import { uploadFile } from "../../middleware/multer.middleware.js";
 
 const router = express.Router();
 

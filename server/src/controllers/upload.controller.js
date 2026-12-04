@@ -277,4 +277,84 @@ const getUploadsPerDay = handle(async (req, res) => {
   res.json(uploads);
 });
 
-export { uploadExcel, getFileStats, getRecentActivity, getUploadHistory, getUploadsPerDay };
+
+const downloadExcel = handle(async (req, res) => {
+  const userId = getUserId(req);
+
+  if (!userId) {
+    return res.status(401).json({
+      success: false,
+      message: "Not authorized.",
+    });
+  }
+
+  const { id } = req.params;
+
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid file ID.",
+    });
+  }
+
+  const file = await ExcelUpload.findOne({
+    _id: id,
+    uploadedBy: userId,
+  }).lean();
+
+  if (!file) {
+    return res.status(404).json({
+      success: false,
+      message: "File not found.",
+    });
+  }
+
+
+  const data = file.dataPreview || [];
+
+  if (!data.length) {
+    return res.status(404).json({
+      success: false,
+      message: "No Excel data available for download.",
+    });
+  }
+
+
+  const workbook = XLSX.utils.book_new();
+
+  const worksheet = XLSX.utils.json_to_sheet(data, {
+    header: file.columns || [],
+  });
+
+  XLSX.utils.book_append_sheet(
+    workbook,
+    worksheet,
+    "Excel Data"
+  );
+
+
+  const buffer = XLSX.write(workbook, {
+    type: "buffer",
+    bookType: "xlsx",
+  });
+
+  const filename = safeFilename(
+    path.parse(file.filename || "Excel-Analytics").name
+  ) + ".xlsx";
+
+  res.setHeader(
+    "Content-Type",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  );
+
+  res.setHeader(
+    "Content-Disposition",
+    `attachment; filename="${filename}"`
+  );
+
+  res.setHeader("Content-Length", buffer.length);
+
+  return res.send(buffer);
+});
+
+export { uploadExcel, getFileStats, getRecentActivity, getUploadHistory, getUploadsPerDay, downloadExcel };

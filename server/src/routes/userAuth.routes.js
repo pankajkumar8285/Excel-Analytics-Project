@@ -9,7 +9,7 @@ import {
   userSignIn,
   userSignUp,
 } from "../controllers/userAuth.controller.js";
-import { uploadFile } from "../middleware/multerfile.middleware.js";
+import { uploadFile } from "../middleware/multer.middleware.js";
 import { verifyUser } from "../middleware/auth.middleware.js";
 
 const router = express.Router();
@@ -17,7 +17,7 @@ const router = express.Router();
 router.route("/register").post(userSignUp);
 
 router.route("/login").post(userSignIn);
-router.route("/logout").post(verifyUser, logoutUser);
+router.route("/logout").post( verifyUser ,logoutUser);
 router.route("/reset-otp").post(resetOtp);
 router.route("/reset-password").post(resetPassword);
 router.route("/get-user").get(verifyUser, getCurrentUser);
