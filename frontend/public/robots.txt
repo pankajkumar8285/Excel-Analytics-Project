@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://insightgrid-execl-analtics.vercel.app/sitemap.xml
